@@ -1,0 +1,61 @@
+import { useRef, useState } from 'react'
+import * as signalR from "@microsoft/signalr"
+import './App.css'
+
+function App() {
+  const serverUrl:string = 'https://localhost:7019';
+  const userId = useRef("");
+  const [userName, setUserName] = useState("");
+  const [opponentUserName, setOpponentUserName] = useState("");
+
+  function requestJoinGame() {
+    fetch(`${serverUrl}/game/requestjoingame`, { credentials: 'include' })
+      .then((response) => response.json())
+      .then((data) => {
+        console.log(data);
+        userId.current = data.userId;
+        setUserName(data.userName);
+        connectSignalR(data.userId);
+      });
+  }
+
+  async function connectSignalR(id: string) {
+    if (!id) {
+      console.warn("connectSignalR called without id");
+      return;
+    }
+
+    const connection = new signalR.HubConnectionBuilder()
+      .withUrl(`${serverUrl}/notifications`, { withCredentials: true })
+      .withAutomaticReconnect()
+      .build();
+
+    // receive match info from server
+    connection.on("MatchFound", (message) => {
+      console.log("Message from SignalR hub: matched with opponent", message);
+      if (message.playerWhite?.userId == id) setOpponentUserName(message.playerBlack?.userName);
+      else setOpponentUserName(message.playerWhite?.userName);
+    });
+
+    try {
+      await connection.start();
+      console.log("SignalR connected with userId:", id);
+    } catch (err) {
+      console.error("Failed to start or register SignalR connection", err);
+    }
+
+    return async () => {
+      await connection.stop();
+    };
+  }
+
+  return (
+    <>
+      <button onClick={requestJoinGame}>Find match</button>
+      <div>My username: {userName}</div>
+      <div>Opponent's username: {opponentUserName}</div>
+    </>
+  )
+}
+
+export default App
