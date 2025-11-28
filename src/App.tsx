@@ -7,6 +7,7 @@ function App() {
   const userId = useRef("");
   const [userName, setUserName] = useState("");
   const [opponentUserName, setOpponentUserName] = useState("");
+  const [sticksValue, setSticksValue] = useState(0);
 
   function requestJoinGame() {
     fetch(`${serverUrl}/game/requestjoingame`, { credentials: 'include' })
@@ -36,6 +37,11 @@ function App() {
       if (message.playerWhite?.userId == id) setOpponentUserName(message.playerBlack?.userName);
       else setOpponentUserName(message.playerWhite?.userName);
     });
+    // receive board state updates from server
+    connection.on("BoardUpdated", (message) => {
+      console.log("Message from SignalR hub: game board updated", message);
+      setSticksValue(message.sticksValue);
+    });
 
     try {
       await connection.start();
@@ -54,6 +60,7 @@ function App() {
       <button onClick={requestJoinGame}>Find match</button>
       <div>My username: {userName}</div>
       <div>Opponent's username: {opponentUserName}</div>
+      <div>Last roll: {sticksValue}</div>
     </>
   )
 }
